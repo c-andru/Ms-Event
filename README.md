@@ -1,0 +1,68 @@
+# Azure SQL Database Hands-on Lab
+
+**Vortiqo Technologies, in collaboration with SoftwareOne and Microsoft**
+
+This repository contains the step-by-step exercises for the one-day Azure SQL Database hands-on lab. Over six hours you will deploy, scale, protect, secure, monitor and cost-optimise an Azure SQL Database. Each exercise builds on the one before it.
+
+---
+
+## Agenda (6 hours of lab time)
+
+| # | Time | Duration | Lab | What you will do |
+|---|------|----------|-----|------------------|
+| 00 | 09:30 | 20 min | [Environment setup](labs/00-setup/README.md) | Sign in, open Cloud Shell, set lab variables, install client tools |
+| 01 | 09:50 | 40 min | [Deploy and connect](labs/01-deploy/README.md) | Create a logical server and database, configure the firewall, run your first query |
+| 02 | 10:30 | 45 min | [Scale and administer](labs/02-scale/README.md) | Scale compute, switch to serverless, create an elastic pool |
+| — | 11:15 | 10 min | *Break* | |
+| 03 | 11:25 | 50 min | [Business continuity](labs/03-business-continuity/README.md) | Configure backup retention, run a point-in-time restore, set up a failover group |
+| 04 | 12:15 | 60 min | [Secure access](labs/04-secure-access/README.md) | Microsoft Entra authentication, private endpoint, auditing, Defender for SQL |
+| — | 13:15 | 45 min | *Lunch (not counted in the six hours)* | |
+| 05 | 14:00 | 55 min | [Data protection](labs/05-data-protection/README.md) | TDE with a customer-managed key, Always Encrypted, row-level security, dynamic data masking |
+| — | 14:55 | 10 min | *Break* | |
+| 06 | 15:05 | 45 min | [Monitor and tune](labs/06-monitor-tune/README.md) | Metric alerts, Query Performance Insight, Query Store, automatic tuning |
+| 07 | 15:50 | 20 min | [Cost optimisation](labs/07-cost-optimisation/README.md) | Compare pricing options, review Advisor recommendations, set a budget |
+| 99 | 16:10 | 5 min | [Clean up](labs/99-cleanup/README.md) | Delete lab resources |
+| — | 16:15 | 30 min | Wrap-up and Q&A | |
+
+Each lab lists the expected duration and ends with a **checkpoint** so you can confirm you are ready to move on. Steps marked **(Optional)** can be skipped if you are short on time.
+
+> **Time savers built into the labs**
+> - Long-running operations (restores, geo-replication, elastic pool moves) are started with `--no-wait`. You carry on with the next steps and check back later.
+> - Every lab can be completed from **Azure Cloud Shell** and **SQL Server Management Studio (SSMS)**. The portal is used where it is faster to see the result.
+
+---
+
+## Prerequisites
+
+| Requirement | Details |
+|-------------|---------|
+| Azure subscription | An Azure subscription where you hold the **Owner** role, or **Contributor** plus **User Access Administrator** on your lab resource group. A lab subscription is provided if you do not have one. |
+| Microsoft Entra account | A user account in the same tenant as the subscription |
+| Client machine | Windows laptop or lab VM with **SSMS 20 or later** (Always Encrypted in Lab 05 needs Windows) |
+| Browser | Microsoft Edge or Google Chrome for the Azure portal and Cloud Shell |
+| Network | Outbound TCP **1433** allowed from your laptop to Azure (check with your network team if you are on a corporate network) |
+
+## Repository layout
+
+```
+.
+├── README.md                     This page: agenda and prerequisites
+├── labs/                         One folder per lab, each with a README of steps
+├── scripts/env.sh                Shared lab variables (source this in Cloud Shell)
+├── sql/                          T-SQL scripts used in the labs
+└── docs/trainer-guide.md         Pre-event checklist and facilitation notes
+```
+
+## Conventions
+
+- `$VARIABLE` values come from [`scripts/env.sh`](scripts/env.sh). Run `source ~/azure-sql-hands-on-lab/scripts/env.sh` at the start of each Cloud Shell session.
+- Code blocks marked `bash` run in **Azure Cloud Shell (Bash)**. Code blocks marked `sql` run in **SSMS** (or the portal query editor) against the database named in the step.
+- Resource names include your participant initials and a random suffix so that names are unique across the class.
+
+## Estimated Azure cost
+
+If you finish all labs and run the clean-up script on the same day, expect a cost of roughly **USD 5–10 per participant**. The main drivers are the elastic pool, the geo-secondary database and Microsoft Defender for SQL. Always run [Lab 99](labs/99-cleanup/README.md) at the end of the day.
+
+---
+
+© Vortiqo Technologies Pvt Ltd. Lab content is provided for training purposes.

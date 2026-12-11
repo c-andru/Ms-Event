@@ -1,0 +1,124 @@
+# Lab 02: Scale and administer
+
+**Duration:** 45 minutes
+**Deck reference:** slide 6
+
+In this lab you scale the database up and back down while watching the effect on a live connection. You then move it to the serverless compute tier and create an elastic pool for a group of smaller databases.
+
+## Part A: Scale compute up and down (15 min)
+
+1. In **SSMS**, connect to `sqldb-adventureworks` and open [`sql/02-scale-watch.sql`](../../sql/02-scale-watch.sql). Run it. The script prints the service objective every 5 seconds in the **Messages** tab, for up to 10 minutes.
+
+2. In **Cloud Shell**, scale from 2 to 4 vCores:
+
+   ```bash
+   az sql db update -g $RG -s $SERVER -n $DB --capacity 4 --no-wait
+   ```
+
+3. Track the operation:
+
+   ```bash
+   az sql db op list -g $RG -s $SERVER -d $DB \
+     --query "[].{op:operation, state:state, pct:percentComplete, started:startTime}" -o table
+   ```
+
+4. Watch the SSMS **Messages** tab. While the scale operation runs, the database stays online. When it completes, the connection is dropped briefly and the script fails with a connection error. Reconnect and run the script again. It now reports `GP_Gen5_4`.
+
+   > **Takeaway:** scaling is an online operation, but the final switch-over drops open connections. Applications should use retry logic for transient errors.
+
+5. Scale back to 2 vCores, this time with T-SQL. Run this in SSMS while connected to the **master** database:
+
+   ```sql
+   ALTER DATABASE [sqldb-adventureworks] MODIFY (SERVICE_OBJECTIVE = 'GP_Gen5_2');
+   ```
+
+   Check progress:
+
+   ```sql
+   SELECT operation, state_desc, percent_complete, start_time
+   FROM sys.dm_operation_status
+   WHERE major_resource_id = 'sqldb-adventureworks'
+   ORDER BY start_time DESC;
+   ```
+
+## Part B: Move to serverless (10 min)
+
+1. Convert the database to the serverless compute tier. It will scale between 0.5 and 2 vCores and pause after 60 minutes without activity:
+
+   ```bash
+   az sql db update -g $RG -s $SERVER -n $DB \
+     --compute-model Serverless --family Gen5 \
+     --min-capacity 0.5 --capacity 2 --auto-pause-delay 60 -o table
+   ```
+
+2. Confirm the new configuration:
+
+   ```bash
+   az sql db show -g $RG -s $SERVER -n $DB \
+     --query "{sku:currentServiceObjectiveName, min:minCapacity, max:currentSku.capacity, autoPause:autoPauseDelay}" -o table
+   ```
+
+   The service objective is now `GP_S_Gen5_2`.
+
+3. In the portal, open the database → **Overview**. Note the **Compute utilization** chart and the **Pause** option.
+
+   > In the serverless tier, compute is billed per second for the vCores actually used. The minimum vCores are always billed while the database is online. Storage is billed even while the database is paused.
+
+## Part C: Create an elastic pool (15 min)
+
+Elastic pools let many databases share one compute budget. This is a common pattern for SaaS applications with one database per customer.
+
+1. Create a General Purpose pool with 2 vCores:
+
+   ```bash
+   az sql elastic-pool create -g $RG -s $SERVER -n $POOL \
+     --edition GeneralPurpose --family Gen5 --capacity 2 \
+     --db-min-capacity 0 --db-max-capacity 1 -o table
+   ```
+
+2. Create three small "tenant" databases inside the pool:
+
+   ```bash
+   for t in tenant01 tenant02 tenant03; do
+     az sql db create -g $RG -s $SERVER -n sqldb-$t --elastic-pool $POOL --no-wait
+   done
+   ```
+
+3. List the databases in the pool (repeat until all three appear):
+
+   ```bash
+   az sql elastic-pool list-dbs -g $RG -s $SERVER -n $POOL --query "[].name" -o tsv
+   ```
+
+4. In the portal, open the elastic pool. Review:
+   - **Overview:** pool resource utilization
+   - **Settings → Configure:** per-database minimum and maximum vCores, and adding or removing databases
+
+5. Discuss with your table: which of your own workloads would fit an elastic pool, and which would fit serverless?
+
+## Part D: Routine maintenance (5 min)
+
+Index and statistics maintenance works the same way as in SQL Server. Run this against `sqldb-adventureworks`:
+
+```sql
+-- Fragmentation of indexes larger than 10 pages
+SELECT OBJECT_NAME(ips.object_id) AS table_name, i.name AS index_name,
+       ips.avg_fragmentation_in_percent, ips.page_count
+FROM sys.dm_db_index_physical_stats(DB_ID(), NULL, NULL, NULL, 'LIMITED') AS ips
+JOIN sys.indexes AS i ON i.object_id = ips.object_id AND i.index_id = ips.index_id
+WHERE ips.page_count > 10
+ORDER BY ips.avg_fragmentation_in_percent DESC;
+
+-- Refresh statistics for one table
+UPDATE STATISTICS SalesLT.SalesOrderDetail WITH FULLSCAN;
+```
+
+> Azure SQL Database has no SQL Server Agent. To schedule jobs, use **elastic jobs**, Azure Automation runbooks, or Azure Functions. Elastic jobs can run T-SQL across many databases and pools on a schedule.
+
+## Checkpoint
+
+- [ ] `sqldb-adventureworks` reports `GP_S_Gen5_2` (serverless)
+- [ ] The elastic pool `$POOL` contains three tenant databases
+- [ ] You saw the connection drop at the end of a scale operation
+
+Next: [Lab 03: Business continuity](../03-business-continuity/README.md)

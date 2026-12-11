@@ -1,0 +1,3 @@
+*.bicep.json
+.DS_Store
+.sqllab
