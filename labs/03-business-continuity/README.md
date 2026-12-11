@@ -95,6 +95,8 @@ A failover group replicates one or more databases to a server in another region.
    ```
 
    > Server-level firewall rules are **not** replicated. Each server in a failover group needs its own rules.
+   >
+   > The DR server lives in your same resource group, even though it is in another region. A resource group only stores metadata; its resources can be in any region.
 
 2. Create the failover group and add the database to it. This creates the geo-secondary database and starts seeding:
 

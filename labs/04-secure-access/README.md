@@ -30,16 +30,18 @@ In this lab you apply security in layers: auditing, identity, network isolation,
 
 Your account was set as the Entra admin in Lab 01. Now you give an application identity access to the database without a password.
 
-1. Create a user-assigned managed identity to represent an application:
+1. Create a user-assigned managed identity to represent an application, and note its object ID:
 
    ```bash
    az identity create -g $RG -n id-sqllab-app -o table
+   az identity show -g $RG -n id-sqllab-app --query principalId -o tsv
    ```
 
-2. In SSMS, connect to `sqldb-adventureworks` with **Microsoft Entra MFA**. Then run the first section of [`sql/04-security.sql`](../../sql/04-security.sql):
+2. In SSMS, connect to `sqldb-adventureworks` with **Microsoft Entra MFA** using your lab account. Then run the first section of [`sql/04-security.sql`](../../sql/04-security.sql), with the object ID from step 1 in place of the placeholder:
 
    ```sql
-   CREATE USER [id-sqllab-app] FROM EXTERNAL PROVIDER;
+   CREATE USER [id-sqllab-app] FROM EXTERNAL PROVIDER
+       WITH OBJECT_ID = '<principalId from step 1>';
    ALTER ROLE db_datareader ADD MEMBER [id-sqllab-app];
 
    SELECT name, type_desc, authentication_type_desc
@@ -47,7 +49,7 @@ Your account was set as the Entra admin in Lab 01. Now you give an application i
    WHERE type IN ('E', 'X', 'S') AND principal_id > 4;
    ```
 
-   `id-sqllab-app` appears with type `EXTERNAL_USER`. An app running on Azure with this identity can now read data without storing any credentials.
+   `id-sqllab-app` appears with type `EXTERNAL_USER`. Supplying `OBJECT_ID` lets the database create the user without searching the directory, which lab accounts have limited rights to do. An app running on Azure with this identity can now read data without storing any credentials.
 
 3. Switch the server to **Microsoft Entra-only authentication**:
 
@@ -109,10 +111,15 @@ A private endpoint gives the server a private IP address inside your virtual net
 
 ## Part D: Enable Microsoft Defender for SQL (12 min)
 
-1. In the portal, open the server → **Security** → **Microsoft Defender for Cloud**. Select **Enable Microsoft Defender for SQL**.
-2. After it is enabled, open **Vulnerability assessment** (express configuration is enabled automatically) and select **Scan** for `sqldb-adventureworks`. The scan takes 1–2 minutes.
+1. Enable Microsoft Defender for SQL on your server:
+
+   ```bash
+   az sql server advanced-threat-protection-setting update -g $RG -n $SERVER --state Enabled -o table
+   ```
+
+2. In the portal, open the server → **Security** → **Microsoft Defender for Cloud** and confirm that Defender for SQL shows as **On**. Then open **Vulnerability assessment** (express configuration is enabled automatically) and select **Scan** for `sqldb-adventureworks`. The scan takes 1–2 minutes.
 3. Review the findings. Open one high-severity finding and review its **Remediation** script. Typical findings include firewall rules that are too broad and excessive permissions.
-4. Generate a sample threat alert: go to **Microsoft Defender for Cloud** → **Security alerts** → **Sample alerts**. Select your subscription and **Defender for Databases**, then **Create sample alerts**. Open one of the alerts and review the details and recommended actions.
+4. **Trainer demo:** the trainer generates sample threat alerts from **Microsoft Defender for Cloud** → **Security alerts** → **Sample alerts** and walks through one. This needs subscription-level rights, so watch on the main screen.
 
    > Defender for SQL detects patterns such as SQL injection, access from unusual locations and brute-force attempts. It is billed per server, and Lab 99 removes it.
 

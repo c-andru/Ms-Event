@@ -4,7 +4,9 @@
 ------------------------------------------------------------------------
 -- Part B: Microsoft Entra identity for an application
 ------------------------------------------------------------------------
-CREATE USER [id-sqllab-app] FROM EXTERNAL PROVIDER;
+-- Replace the placeholder with: az identity show -g $RG -n id-sqllab-app --query principalId -o tsv
+CREATE USER [id-sqllab-app] FROM EXTERNAL PROVIDER
+    WITH OBJECT_ID = '00000000-0000-0000-0000-000000000000';
 ALTER ROLE db_datareader ADD MEMBER [id-sqllab-app];
 
 SELECT name, type_desc, authentication_type_desc

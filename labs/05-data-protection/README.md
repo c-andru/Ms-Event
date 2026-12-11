@@ -38,26 +38,23 @@ TDE encrypts data files, log files and backups at rest. It is on by default with
 
    `encryption_state_desc` is `ENCRYPTED`.
 
-2. Create a Key Vault with purge protection, which TDE requires, and give yourself rights to create keys:
+2. Create a Key Vault with purge protection, which TDE requires. It uses the **access policy** permission model, because your lab account can manage access policies on your own vault but can't create Azure role assignments:
 
    ```bash
    az keyvault create -g $RG -n $KV -l $LOCATION \
-     --enable-rbac-authorization true --enable-purge-protection true \
+     --enable-rbac-authorization false --enable-purge-protection true \
      --retention-days 7 -o table
-   KV_ID=$(az keyvault show -n $KV --query id -o tsv)
 
-   az role assignment create --assignee-object-id $MY_OID --assignee-principal-type User \
-     --role "Key Vault Crypto Officer" --scope $KV_ID -o table
+   az keyvault set-policy -n $KV --object-id $MY_OID \
+     --key-permissions create get list update delete -o none
    ```
 
-3. Wait about 30 seconds for the role assignment to take effect, then create an RSA key:
+3. Create an RSA key:
 
    ```bash
    az keyvault key create --vault-name $KV -n sql-tde-key --kty RSA --size 3072 -o table
    KID=$(az keyvault key show --vault-name $KV -n sql-tde-key --query key.kid -o tsv)
    ```
-
-   > If you see `Forbidden`, wait another 30 seconds and run the command again.
 
 4. Give the SQL server a managed identity and allow it to use the key:
 
@@ -65,9 +62,11 @@ TDE encrypts data files, log files and backups at rest. It is on by default with
    az sql server update -g $RG -n $SERVER -i -o none
    SQL_MI=$(az sql server show -g $RG -n $SERVER --query identity.principalId -o tsv)
 
-   az role assignment create --assignee-object-id $SQL_MI --assignee-principal-type ServicePrincipal \
-     --role "Key Vault Crypto Service Encryption User" --scope $KV_ID -o table
+   az keyvault set-policy -n $KV --object-id $SQL_MI \
+     --key-permissions get wrapKey unwrapKey -o none
    ```
+
+   > In production, Microsoft recommends Azure RBAC for Key Vault, with the **Key Vault Crypto Service Encryption User** role for the server identity. The lab uses access policies only because participant accounts can't assign roles.
 
 5. Add the key to the server and make it the TDE protector:
 

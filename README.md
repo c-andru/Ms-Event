@@ -10,7 +10,7 @@ This repository contains the step-by-step exercises for the one-day Azure SQL Da
 
 | # | Time | Duration | Lab | What you will do |
 |---|------|----------|-----|------------------|
-| 00 | 09:30 | 20 min | [Environment setup](labs/00-setup/README.md) | Sign in, open Cloud Shell, set lab variables, install client tools |
+| 00 | 09:30 | 20 min | [Environment setup](labs/00-setup/README.md) | Sign in with your lab account, open Cloud Shell, load lab variables, check SSMS |
 | 01 | 09:50 | 40 min | [Deploy and connect](labs/01-deploy/README.md) | Create a logical server and database, configure the firewall, run your first query |
 | 02 | 10:30 | 45 min | [Scale and administer](labs/02-scale/README.md) | Scale compute, switch to serverless, create an elastic pool |
 | — | 11:15 | 10 min | *Break* | |
@@ -36,8 +36,8 @@ Each lab lists the expected duration and ends with a **checkpoint** so you can c
 
 | Requirement | Details |
 |-------------|---------|
-| Azure subscription | An Azure subscription where you hold the **Owner** role, or **Contributor** plus **User Access Administrator** on your lab resource group. A lab subscription is provided if you do not have one. |
-| Microsoft Entra account | A user account in the same tenant as the subscription |
+| Lab account | Provided on the day: a username (`user1` to `user25`), a password and a pre-created resource group (`rg-sqllab-userN`). The account has **Contributor** rights on that resource group only. |
+| Phone | Microsoft Authenticator app, in case you are asked to set up multi-factor authentication when you first sign in |
 | Client machine | Windows laptop or lab VM with **SSMS 20 or later** (Always Encrypted in Lab 05 needs Windows) |
 | Browser | Microsoft Edge or Google Chrome for the Azure portal and Cloud Shell |
 | Network | Outbound TCP **1433** allowed from your laptop to Azure (check with your network team if you are on a corporate network) |
@@ -49,7 +49,9 @@ Each lab lists the expected duration and ends with a **checkpoint** so you can c
 ├── README.md                     This page: agenda and prerequisites
 ├── labs/                         One folder per lab, each with a README of steps
 ├── scripts/env.sh                Shared lab variables (source this in Cloud Shell)
+├── scripts/cleanup.sh            Deletes the resources in your resource group (Lab 99)
 ├── sql/                          T-SQL scripts used in the labs
+├── admin/                        Trainer scripts: create and remove lab accounts and resource groups
 └── docs/trainer-guide.md         Pre-event checklist and facilitation notes
 ```
 
@@ -57,11 +59,12 @@ Each lab lists the expected duration and ends with a **checkpoint** so you can c
 
 - `$VARIABLE` values come from [`scripts/env.sh`](scripts/env.sh). Run `source ~/azure-sql-hands-on-lab/scripts/env.sh` at the start of each Cloud Shell session.
 - Code blocks marked `bash` run in **Azure Cloud Shell (Bash)**. Code blocks marked `sql` run in **SSMS** (or the portal query editor) against the database named in the step.
-- Resource names include your participant initials and a random suffix so that names are unique across the class.
+- Every resource name is built from the event code and your lab username, for example `sql-vtqsql26-user7`. Names are unique across the class and stay the same if Cloud Shell restarts.
+- You work only inside your own resource group. You can't create resource groups or change subscription settings, and the labs never ask you to.
 
 ## Estimated Azure cost
 
-If you finish all labs and run the clean-up script on the same day, expect a cost of roughly **USD 5–10 per participant**. The main drivers are the elastic pool, the geo-secondary database and Microsoft Defender for SQL. Always run [Lab 99](labs/99-cleanup/README.md) at the end of the day.
+If you finish all labs and run the clean-up script on the same day, expect a cost of roughly **USD 5–10 per participant**. The main drivers are the elastic pool, the geo-secondary database and Microsoft Defender for SQL. Always run [Lab 99](labs/99-cleanup/README.md) at the end of the day. The trainer removes the lab accounts and resource groups after the event.
 
 ---
 

@@ -35,21 +35,21 @@ In this lab you compare pricing options for the same workload, review cost recom
      --query "{sku:currentServiceObjectiveName, minVcores:minCapacity, autoPauseMin:autoPauseDelay, licence:licenseType}" -o table
    ```
 
-2. List Azure Advisor cost recommendations for the subscription:
+2. List Azure Advisor cost recommendations for your resource group:
 
    ```bash
-   az advisor recommendation list --category Cost \
+   az advisor recommendation list --category Cost --resource-group $RG \
      --query "[].{impact:impact, resource:impactedValue, problem:shortDescription.problem}" -o table
    ```
 
-   A new lab subscription may return no recommendations. In production, Advisor flags idle or oversized databases and reservation opportunities.
+   Your new lab resources will most likely return no recommendations yet, because Advisor needs several days of usage data. In production, Advisor flags idle or oversized databases and reservation opportunities.
 
-3. In the portal, open **Cost Management** → **Cost analysis**. Set the scope to your resource group, group by **Service name**, and view today's cost so far.
+3. Open your resource group → **Cost Management** → **Cost analysis**. Group by **Service name** and view today's cost so far. Cost data can lag by several hours, so today's usage may not appear yet.
 
 ## Part C: Set a budget (5 min)
 
-1. In **Cost Management** → **Budgets**, select **+ Add**.
-2. Scope the budget to resource group `rg-sqllab-<initials>`, with a **monthly** amount of **USD 20**.
+1. Open your resource group, then select **Cost Management** → **Budgets** → **+ Add**. Opening Cost Management from the resource group scopes it to your group.
+2. Make sure the scope is your resource group, `rg-sqllab-<your user>`, then set a **monthly** amount of **USD 20**.
 3. Add alert conditions at **80% actual** and **100% forecasted**, with your email address as the recipient.
 4. Select **Create**.
 

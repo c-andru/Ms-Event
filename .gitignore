@@ -1,3 +1,4 @@
 *.bicep.json
 .DS_Store
-.sqllab
+admin/out/
+*.csv

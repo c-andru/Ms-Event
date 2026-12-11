@@ -2,33 +2,24 @@
 
 **Duration:** 5 minutes
 
-Delete everything you created today so that no further charges accrue.
+Delete the resources you created today so that no further charges accrue. Keep your resource group: the trainer removes the resource groups and lab accounts after the event.
 
 ## Steps
 
-1. Turn off Microsoft Defender for SQL on the server, so that billing stops even before the resource group deletion finishes:
+1. In Cloud Shell, run the clean-up script:
 
    ```bash
-   source ~/azure-sql-hands-on-lab/scripts/env.sh
-   az sql server advanced-threat-protection-setting update -g $RG -n $SERVER --state Disabled -o none
+   bash ~/azure-sql-hands-on-lab/scripts/cleanup.sh
    ```
 
-2. Delete the resource group and everything in it:
+   The script turns off Microsoft Defender for SQL, deletes your SQL servers (including their databases and elastic pool), then deletes the remaining resources in your resource group. It takes 3–5 minutes. When it finishes, it prints `Resource group rg-sqllab-<your user> is empty.`
 
-   ```bash
-   az group delete --name $RG --yes --no-wait
-   ```
+2. If the script lists resources it couldn't delete, run it once more. If they are still there, tell a facilitator.
 
-3. Confirm the deletion has started:
+3. The Key Vault stays in a soft-deleted state for 7 days because purge protection is enabled. No charges apply while it is soft-deleted, and it is removed automatically.
 
-   ```bash
-   az group show --name $RG --query properties.provisioningState -o tsv   # returns "Deleting"
-   ```
+4. **(Optional)** Remove the column master key certificate that SSMS created in Lab 05. On your laptop, open **Manage user certificates** (`certmgr.msc`) → **Personal** → **Certificates** and delete the certificate named **Always Encrypted Auto Certificate1**.
 
-4. The Key Vault stays in a soft-deleted state for 7 days because purge protection is enabled. No charges apply while it is soft-deleted, and it is removed automatically.
-
-5. **(Optional)** If you enabled the Defender for SQL plan at **subscription** level, rather than only on your server, turn it off in **Microsoft Defender for Cloud** → **Environment settings** → your subscription → **Defender plans** → **Databases**.
-
-6. **(Optional)** Remove the column master key certificate that SSMS created in Lab 05. On your laptop, open **Manage user certificates** (`certmgr.msc`) → **Personal** → **Certificates** and delete the certificate named **Always Encrypted Auto Certificate1**.
+5. Sign out of the Azure portal and SSMS, and close the private browser window.
 
 Thank you for attending. To discuss how these capabilities apply to your own environment, contact the Vortiqo team.

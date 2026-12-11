@@ -2,29 +2,40 @@
 
 **Duration:** 20 minutes
 
-In this lab you prepare the tools used for the rest of the day.
+In this lab you sign in with your lab account and prepare the tools for the rest of the day.
+
+## About your lab account
+
+At the start of the session you receive a card with:
+
+| Item | Example |
+|------|---------|
+| Username | `user7@<lab-domain>` |
+| Password | provided on your card |
+| Resource group | `rg-sqllab-user7` |
+
+Your account has **Contributor** rights on **your own resource group only**. You can create, change and delete resources inside it, but you can't see other participants' resources, create resource groups or change subscription settings. Every lab is designed to work within these rights.
 
 ## Steps
 
 ### 1. Sign in to the Azure portal
 
-1. Open <https://portal.azure.com> and sign in with your lab account.
-2. Confirm that the correct subscription is selected: **Subscriptions** → your lab subscription. Note the subscription name.
+1. Open an **InPrivate** (Edge) or **Incognito** (Chrome) browser window, so that your own work account doesn't interfere.
+2. Go to <https://portal.azure.com> and sign in with the lab username and password from your card.
+3. If you are asked to set up multi-factor authentication, follow the prompts with the Microsoft Authenticator app on your phone.
+4. Search for **Resource groups**. You should see exactly one: `rg-sqllab-<your user>`. Open it and note its **Location**.
 
 ### 2. Open Azure Cloud Shell
 
 1. In the portal toolbar, select the **Cloud Shell** icon and choose **Bash**.
-2. If prompted, choose **No storage account required** (ephemeral session) or create the default storage account.
-3. Confirm the active subscription:
+2. When asked about storage, choose **No storage account required**, then select your subscription and **Apply**.
+
+   > This is an ephemeral session. Files are lost if Cloud Shell is idle for about 20 minutes or is closed. All lab resource names are derived from your username, so nothing breaks; you just repeat steps 3–5 (see **Resume after a Cloud Shell reset** below).
+
+3. Confirm that you are signed in with your lab account:
 
    ```bash
-   az account show --query "{name:name, id:id, user:user.name}" -o table
-   ```
-
-   If it is not your lab subscription:
-
-   ```bash
-   az account set --subscription "<subscription name or id>"
+   az account show --query "{subscription:name, user:user.name}" -o table
    ```
 
 ### 3. Get the lab files
@@ -34,15 +45,28 @@ cd ~
 git clone https://github.com/azurelabsql-star/mumbai-sql.git azure-sql-hands-on-lab
 ```
 
-> The repository is cloned into `~/azure-sql-hands-on-lab` so that the paths in every lab work as written.
+### 4. Load your lab variables
 
-### 4. Set your lab variables
+```bash
+source ~/azure-sql-hands-on-lab/scripts/env.sh
+```
 
-1. Set your initials (2–4 lowercase letters) and load the shared variables:
+The script reads your username, finds your resource group and prints your resource names. For example:
+
+```
+Lab user       : user7 (user7@<lab-domain>)
+Resource group : rg-sqllab-user7 (centralindia)
+SQL server     : sql-vtqsql26-user7.database.windows.net
+```
+
+> If you see `ERROR: resource group ... was not found`, you are probably signed in with a different account. Ask a facilitator.
+
+### 5. Set your SQL admin password and laptop IP
+
+1. Choose a password for the SQL admin login you will create in Lab 01. It needs at least 12 characters, with upper case, lower case, a number and a symbol. Don't use the `'` character. **Write it down.**
 
    ```bash
-   export INITIALS=ab        # replace with your initials
-   source ~/azure-sql-hands-on-lab/scripts/env.sh
+   export SQL_PASSWORD='Choose-Your-Own-1'   # replace with your password
    ```
 
 2. Find the public IP of your **laptop** (not Cloud Shell). Open <https://api.ipify.org> in your laptop browser, then set it:
@@ -51,40 +75,39 @@ git clone https://github.com/azurelabsql-star/mumbai-sql.git azure-sql-hands-on-
    export CLIENT_IP=203.0.113.25   # replace with your laptop IP
    ```
 
-3. Persist your initials and IP so that later Cloud Shell sessions pick them up:
+3. Save these settings so that new Cloud Shell windows pick them up during this session:
 
    ```bash
-   echo "export INITIALS=$INITIALS"  >> ~/.bashrc
-   echo "export CLIENT_IP=$CLIENT_IP" >> ~/.bashrc
+   cat >> ~/.bashrc <<EOF
+   export SQL_PASSWORD='$SQL_PASSWORD'
+   export CLIENT_IP=$CLIENT_IP
+   source ~/azure-sql-hands-on-lab/scripts/env.sh
+   EOF
    ```
 
-> If Cloud Shell times out during the day, reopen it and run `source ~/azure-sql-hands-on-lab/scripts/env.sh` again.
-
-### 5. Register resource providers
-
-Registration usually takes a minute or two. Start it now:
-
-```bash
-for p in Microsoft.Sql Microsoft.KeyVault Microsoft.Network Microsoft.OperationalInsights Microsoft.Insights; do
-  az provider register --namespace $p --wait false
-done
-```
-
-### 6. Create the resource group
-
-```bash
-az group create --name $RG --location $LOCATION -o table
-```
-
-### 7. Check SSMS on your laptop
+### 6. Check SSMS on your laptop
 
 1. Open **SQL Server Management Studio**. Version 20 or later is required (**Help** → **About**).
 2. If SSMS is not installed, download it from <https://aka.ms/ssms>.
+3. Throughout the day, sign in to SSMS with your **lab username**, not your own work account.
+
+## Resume after a Cloud Shell reset
+
+If Cloud Shell restarts and your variables are gone, run:
+
+```bash
+cd ~ && [ -d azure-sql-hands-on-lab ] || git clone https://github.com/azurelabsql-star/mumbai-sql.git azure-sql-hands-on-lab
+export SQL_PASSWORD='<your SQL password>'
+export CLIENT_IP=<your laptop IP>
+source ~/azure-sql-hands-on-lab/scripts/env.sh
+```
+
+Some labs set extra variables along the way, such as `LAW_ID`, `SERVER_ID`, `KID` or `DB_ID`. If a later command fails because one of them is empty, scroll back in that lab and re-run the line that sets it (it starts with `NAME=$(az ...)`).
 
 ## Checkpoint
 
-- [ ] `az group show -n $RG -o table` returns your resource group
-- [ ] `echo $SERVER $CLIENT_IP` prints your server name and laptop IP
+- [ ] The portal shows only your resource group
+- [ ] `source ~/azure-sql-hands-on-lab/scripts/env.sh` prints your resource names with no errors or notes
 - [ ] SSMS opens on your laptop
 
 Next: [Lab 01: Deploy and connect](../01-deploy/README.md)
