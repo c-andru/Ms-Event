@@ -5,9 +5,20 @@
 
 In this lab you scale the database up and back down while watching the effect on a live connection. You then move it to the serverless compute tier and create an elastic pool for a group of smaller databases.
 
+> **If your Cloud Shell session timed out or became inactive**, re-load your variables before running any commands below:
+>
+> ```bash
+> cd ~ && [ -d azure-sql-hands-on-lab ] || git clone https://github.com/c-andru/Ms-Event.git azure-sql-hands-on-lab
+> export SQL_PASSWORD='<your SQL password>'
+> export CLIENT_IP=<your laptop IP>
+> source ~/azure-sql-hands-on-lab/scripts/env.sh
+> ```
+>
+> *(If your account belongs to multiple Azure subscriptions, run `az account set --subscription "<subscription-name>"` first.)*
+
 ## Part A: Scale compute up and down (15 min)
 
-1. In **SSMS**, connect to `sqldb-adventureworks` and open [`sql/02-scale-watch.sql`](../../sql/02-scale-watch.sql). Run it. The script prints the service objective every 5 seconds in the **Messages** tab, for up to 10 minutes.
+1. In **SSMS** (or `sqlcmd`), connect to **`sqldb-adventureworks`** (make sure the database dropdown says `sqldb-adventureworks`, **not** `master`—`master` prints `GP_SYSTEM_4`) and open [`sql/02-scale-watch.sql`](../../sql/02-scale-watch.sql). Run it. The script prints the service objective every 5 seconds in the **Messages** tab, for up to 10 minutes. *(Do not use Portal Query Editor for this watch script because it buffers messages until the script finishes.)*
 
 2. In **Cloud Shell**, scale from 2 to 4 vCores:
 
@@ -26,7 +37,7 @@ In this lab you scale the database up and back down while watching the effect on
 
    > **Takeaway:** scaling is an online operation, but the final switch-over drops open connections. Applications should use retry logic for transient errors.
 
-5. Scale back to 2 vCores, this time with T-SQL. Run this in SSMS while connected to the **master** database:
+5. Scale back to 2 vCores, this time with T-SQL. Open a **new query tab** in SSMS and switch the database dropdown to **`master`** (required for `ALTER DATABASE` and `sys.dm_operation_status`):
 
    ```sql
    ALTER DATABASE [sqldb-adventureworks] MODIFY (SERVICE_OBJECTIVE = 'GP_Gen5_2');
@@ -76,7 +87,7 @@ Elastic pools let many databases share one compute budget. This is a common patt
      --db-min-capacity 0 --db-max-capacity 1 -o table
    ```
 
-2. Create three small "tenant" databases inside the pool:
+2. Create three small "tenant" databases inside the pool (in Cloud Shell Bash; in PowerShell/CMD run the three `az sql db create` lines individually):
 
    ```bash
    for t in tenant01 tenant02 tenant03; do
@@ -101,12 +112,12 @@ Elastic pools let many databases share one compute budget. This is a common patt
 Index and statistics maintenance works the same way as in SQL Server. Run this against `sqldb-adventureworks`:
 
 ```sql
--- Fragmentation of indexes larger than 10 pages
+-- Fragmentation of user indexes (change > 0 to > 10 on larger tables)
 SELECT OBJECT_NAME(ips.object_id) AS table_name, i.name AS index_name,
        ips.avg_fragmentation_in_percent, ips.page_count
 FROM sys.dm_db_index_physical_stats(DB_ID(), NULL, NULL, NULL, 'LIMITED') AS ips
 JOIN sys.indexes AS i ON i.object_id = ips.object_id AND i.index_id = ips.index_id
-WHERE ips.page_count > 10
+WHERE ips.page_count > 0
 ORDER BY ips.avg_fragmentation_in_percent DESC;
 
 -- Refresh statistics for one table

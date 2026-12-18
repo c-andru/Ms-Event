@@ -1,11 +1,11 @@
 # Lab 05: Data protection
 
-**Duration:** 55 minutes
+**Duration:** 40 minutes
 **Deck reference:** slide 9
 
-In this lab you protect data in transit, at rest and in use. You then limit what each user can see with row-level security and dynamic data masking.
+In this lab you protect data in transit and at rest, then limit what each user can see with row-level security and dynamic data masking.
 
-> Connect to `sqldb-adventureworks` in SSMS with **Microsoft Entra MFA** for every step in this lab.
+> Connect to `sqldb-adventureworks` in **SSMS** (with SQL Server Authentication `sqladmin`) or **Azure Portal → Query editor (preview)**.
 
 ## Part A: Encryption in transit (5 min)
 
@@ -43,11 +43,13 @@ TDE encrypts data files, log files and backups at rest. It is on by default with
    ```bash
    az keyvault create -g $RG -n $KV -l $LOCATION \
      --enable-rbac-authorization false --enable-purge-protection true \
-     --retention-days 7 -o table
+     --retention-days 7 --no-self-perms -o table
 
    az keyvault set-policy -n $KV --object-id $MY_OID \
      --key-permissions create get list update delete -o none
    ```
+
+   > Passing `--no-self-perms` skips an automatic Microsoft Graph lookup (avoiding token revocation errors such as `TokenIssuedBeforeRevocationTimestamp`), and the next command grants your permissions directly by `$MY_OID`. If any CLI command reports an expired token, run `az account clear && az login --use-device-code`.
 
 3. Create an RSA key:
 
@@ -80,52 +82,22 @@ TDE encrypts data files, log files and backups at rest. It is on by default with
 
    > With a customer-managed key you control rotation and can revoke access. If the key is deleted or access is removed, the database becomes inaccessible. Always back up keys and keep purge protection on.
 
-## Part C: Always Encrypted (15 min)
-
-Always Encrypted encrypts selected columns inside the client driver. The database engine only ever sees ciphertext.
-
-1. Run the **Part C setup** section of [`sql/05-data-protection.sql`](../../sql/05-data-protection.sql). It creates `dbo.CustomerPII` with sample national ID and card numbers.
-
-2. In SSMS **Object Explorer**, right-click `dbo.CustomerPII` → **Encrypt Columns...** and step through the wizard:
-   - **Column selection:** `NationalID` → **Deterministic** (this still allows equality lookups); `CardNumber` → **Randomized** (stronger, but no lookups)
-   - **Master key configuration:** **Auto generate column master key**, stored in the **Windows certificate store – Current User**
-   - **Run settings:** **Proceed to finish now**
-
-3. Query the table on your current connection:
-
-   ```sql
-   SELECT * FROM dbo.CustomerPII;
-   ```
-
-   `NationalID` and `CardNumber` show as binary ciphertext.
-
-4. Open a **new connection** with the client driver allowed to decrypt. In the SSMS connect dialog, select **Options** → **Always Encrypted** → **Enable Always Encrypted**. Connect, open a new query window on that connection and run the same `SELECT`. The values now appear in plaintext, because this client holds the master key.
-
-5. Run a parameterized lookup on the deterministic column. In the query window, select **Query** → **Query Options** → **Advanced** → **Enable Parameterization for Always Encrypted**, then run:
-
-   ```sql
-   DECLARE @id char(11) = '123-45-6789';
-   SELECT CustomerID, NationalID FROM dbo.CustomerPII WHERE NationalID = @id;
-   ```
-
-> The column master key exists only in your laptop's certificate store. A database administrator without that key can never read these columns. In production, store the master key in Azure Key Vault.
-
-## Part D: Row-level security (10 min)
+## Part C: Row-level security (10 min)
 
 Each customer in `SalesLT.Customer` has a `SalesPerson` value such as `adventure-works\pamela0`. You restrict each sales rep to their own customers.
 
-1. Run the **Part D** section of [`sql/05-data-protection.sql`](../../sql/05-data-protection.sql). It:
+1. Run the **Part C: Row-level security** section of [`sql/05-data-protection.sql`](../../sql/05-data-protection.sql) in SSMS *(make sure the database dropdown is `sqldb-adventureworks`, not `master`; if using Portal Query Editor, run each `GO`-separated block individually without `GO`)*. It:
    - creates test users `pamela0`, `jillian0` and `salesmanager` (without logins)
    - creates a predicate function and a security policy on `SalesLT.Customer`
    - runs `SELECT COUNT(*)` as each user
 
 2. Compare the results: each sales rep sees only their own customers, and `salesmanager` sees all of them.
 
-3. As `pamela0`, try to insert a customer assigned to another rep. The block predicate rejects it.
+3. The `TRY / CATCH` block attempts an `INSERT` as `pamela0` for another rep (`jillian0`). The block predicate rejects it cleanly with error `33504` in the results (`blocked_err = 33504`).
 
-## Part E: Dynamic data masking (10 min)
+## Part D: Dynamic data masking (10 min)
 
-1. Run the **Part E** section of [`sql/05-data-protection.sql`](../../sql/05-data-protection.sql). It masks `EmailAddress` and `Phone`, creates a `support_agent` user, and queries the data as that user.
+1. Run the **Part D: Dynamic data masking** section of [`sql/05-data-protection.sql`](../../sql/05-data-protection.sql). It masks `EmailAddress` and `Phone`, creates a `support_agent` user, and queries the data as that user.
 
 2. Compare the output: `support_agent` sees `aXXX@XXXX.com` and `XXX-XXX-0173`, while `salesmanager` (granted `UNMASK`) sees the real values.
 
@@ -136,8 +108,7 @@ Each customer in `SalesLT.Customer` has a `SalesPerson` value such as `adventure
 ## Checkpoint
 
 - [ ] TDE shows a customer-managed key from your Key Vault
-- [ ] `dbo.CustomerPII` columns are unreadable without the Always Encrypted setting
-- [ ] Sales reps see only their own customers
+- [ ] Sales reps see only their own customers and cross-rep insert returns blocked error `33504`
 - [ ] `support_agent` sees masked email addresses and phone numbers
 
 Next: [Lab 06: Monitor and tune](../06-monitor-tune/README.md)

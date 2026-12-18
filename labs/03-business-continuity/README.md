@@ -23,9 +23,13 @@ Azure SQL Database takes full, differential and transaction log backups automati
    az sql db str-policy set -g $RG -s $SERVER -n $DB --retention-days 14 --diffbackup-hours 12 -o table
    ```
 
-3. Add a long-term retention (LTR) policy: keep weekly backups for 4 weeks, monthly backups for 12 months and the first weekly backup of each year for 5 years:
+3. Add a long-term retention (LTR) policy: keep weekly backups for 4 weeks, monthly backups for 12 months and the first weekly backup of each year for 5 years.
+
+   > **Important:** Azure SQL does not allow LTR on a Serverless database while auto-pause is enabled (`LtrConfigPolicyUnsupportedIfAutoPauseEnabled`). Disable auto-pause (`--auto-pause-delay -1`) first, then set LTR:
 
    ```bash
+   az sql db update -g $RG -s $SERVER -n $DB --auto-pause-delay -1 -o table
+
    az sql db ltr-policy set -g $RG -s $SERVER -n $DB \
      --weekly-retention P4W --monthly-retention P12M \
      --yearly-retention P5Y --week-of-year 1 -o table
@@ -37,13 +41,15 @@ Azure SQL Database takes full, differential and transaction log backups automati
 
 ## Part B: Recover from a mistake with point-in-time restore (15 min)
 
-1. In SSMS, connected to `sqldb-adventureworks`, record the current time and row count:
+1. In SSMS, connected to `sqldb-adventureworks`, record the current UTC time (in ISO-8601 format) and row count:
 
    ```sql
-   SELECT SYSUTCDATETIME() AS now_utc, COUNT(*) AS order_lines FROM SalesLT.SalesOrderDetail;
+   SELECT CONVERT(varchar(19), SYSUTCDATETIME(), 126) + 'Z' AS now_utc,
+          COUNT(*) AS order_lines
+   FROM SalesLT.SalesOrderDetail;
    ```
 
-   Copy the `now_utc` value. You will restore to this point.
+   Copy the `now_utc` value (for example, `2026-12-16T12:10:53Z`). You will restore to this exact point.
 
 2. Wait at least **one minute**, then simulate the mistake:
 
@@ -52,15 +58,15 @@ Azure SQL Database takes full, differential and transaction log backups automati
    SELECT COUNT(*) AS order_lines FROM SalesLT.SalesOrderDetail;
    ```
 
-3. In Cloud Shell, restore the database to the time you recorded, as a new database. Use the format `YYYY-MM-DDTHH:MM:SSZ`:
+3. In Cloud Shell, restore the database to the time you recorded, as a new database (use exact `YYYY-MM-DDTHH:MM:SSZ` format with `T` and `Z`, no spaces or fractional seconds):
 
    ```bash
-   RESTORE_POINT="2026-12-15T05:42:10Z"   # replace with your now_utc value
+   RESTORE_POINT="2026-12-16T12:10:53Z"   # replace with your now_utc value
    az sql db restore -g $RG -s $SERVER -n $DB \
      --dest-name ${DB}-restored --time "$RESTORE_POINT" --no-wait
    ```
 
-4. Move on to Part C. Come back later and check whether the restore has finished:
+4. Move on to Part C while the restore runs in the background. *(Note: right after `--no-wait`, `az sql db show` may return `ResourceNotFound` for the first 1–2 minutes while Azure provisions the copy.)* Come back later and check whether the restore has finished:
 
    ```bash
    az sql db show -g $RG -s $SERVER -n ${DB}-restored --query status -o tsv
@@ -77,7 +83,7 @@ Azure SQL Database takes full, differential and transaction log backups automati
 6. Delete the restored copy to save cost:
 
    ```bash
-   az sql db delete -g $RG -s $SERVER -n ${DB}-restored --yes --no-wait
+   az sql db delete -g $RG -s $SERVER -n ${DB}-restored --yes
    ```
 
 ## Part C: Protect against a regional outage with a failover group (25 min)
@@ -119,7 +125,7 @@ A failover group replicates one or more databases to a server in another region.
    SELECT @@SERVERNAME AS connected_server, DATABASEPROPERTYEX(DB_NAME(), 'Updateability') AS updateability;
    ```
 
-5. Open a second connection to the **read-only listener**, `<fog-name>.secondary.database.windows.net`. In the SSMS connection dialog, select **Options** → **Additional Connection Parameters** and add `ApplicationIntent=ReadOnly`. Run the same query. `updateability` returns `READ_ONLY`.
+5. Open a second connection to the **read-only listener**, `<fog-name>.secondary.database.windows.net`. In the SSMS connection dialog, click **Advanced...** and set **Application Intent** to **`ReadOnly`** (or under **Options** → **Additional Connection Parameters**, add `ApplicationIntent=ReadOnly`). Run the same query against `sqldb-adventureworks`. `updateability` returns `READ_ONLY`.
 
 6. Perform a planned failover to the DR region. Run the command against the **secondary** server:
 
@@ -130,29 +136,26 @@ A failover group replicates one or more databases to a server in another region.
 
 7. Reconnect to the read-write listener in SSMS and run the query again. `@@SERVERNAME` now shows the DR server, and your connection string did not change.
 
-8. Fail back to the primary region:
+8. Fail back to the primary region and wait for this command to finish **before** running Step 9:
 
    ```bash
    az sql failover-group set-primary -g $RG --server $SERVER --name $FOG
    ```
 
-9. **Clean up the DR resources** to keep the rest of the day simple and to reduce cost. Delete the failover group, then the secondary server, which also deletes its database:
+9. **Clean up the DR resources** (only after Step 8 completes, otherwise `failover-group delete` on `$SERVER` fails because `$SERVER` is still secondary). Delete the failover group, then the secondary server, which also deletes its database:
 
    ```bash
    az sql failover-group delete -g $RG --server $SERVER --name $FOG
-   az sql server delete -g $RG --name $SERVER_DR --yes --no-wait
+   az sql server delete -g $RG --name $SERVER_DR --yes
+   ```
+
+   Confirm only your primary server remains:
+
+   ```bash
+   az sql server list -g $RG -o table
    ```
 
    > In production you keep the failover group in place. If you use customer-managed TDE keys (Lab 05), both servers must have access to the key.
-
-### (Optional) Active geo-replication
-
-Active geo-replication works per database. It supports up to four readable secondaries, but failover is manual and the application must change its connection string. If time allows, compare the commands:
-
-```bash
-az sql db replica create -h   # create a readable geo-secondary
-az sql db replica set-primary -h
-```
 
 ## Checkpoint
 

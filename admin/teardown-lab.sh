@@ -25,10 +25,6 @@ for i in $(seq 1 "$USER_COUNT"); do
   U="${USER_PREFIX}${i}"
   RG="rg-sqllab-${U}"
   if az group show -n "$RG" -o none 2>/dev/null; then
-    # Stop Defender for SQL billing before the (slower) group deletion.
-    for s in $(az sql server list -g "$RG" --query "[].name" -o tsv); do
-      az sql server advanced-threat-protection-setting update -g "$RG" -n "$s" --state Disabled -o none 2>/dev/null
-    done
     az group delete -n "$RG" --yes --no-wait && echo "deleting $RG"
   fi
   if [ "$DELETE_USERS" = "yes" ]; then

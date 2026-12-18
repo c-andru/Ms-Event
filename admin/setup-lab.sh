@@ -49,7 +49,7 @@ chmod 600 "$CSV"
 echo "Registering resource providers ..."
 for p in Microsoft.Sql Microsoft.KeyVault Microsoft.Network Microsoft.OperationalInsights \
          Microsoft.Insights Microsoft.AlertsManagement Microsoft.ManagedIdentity \
-         Microsoft.CostManagement Microsoft.Consumption Microsoft.Advisor Microsoft.Security; do
+         Microsoft.CostManagement Microsoft.Consumption Microsoft.Advisor; do
   az provider register --namespace "$p" -o none
 done
 

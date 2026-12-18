@@ -24,8 +24,8 @@ This part is read-only. It shows where each setting lives before you deploy with
    - **Service tier:** General Purpose, Business Critical, Hyperscale (vCore model) and Basic, Standard, Premium (DTU model)
    - **Compute tier:** Provisioned vs Serverless
    - **Backup storage redundancy:** locally, zone or geo-redundant
-5. Review the **Networking** and **Security** tabs. Note where firewall rules, private endpoints, the minimum TLS version and Microsoft Defender for SQL are set.
-6. Select **Cancel**. You will deploy the same configuration from Cloud Shell next.
+5. Review the **Networking** and **Security** tabs. Note where firewall rules, private endpoints and the minimum TLS version are set.
+6. Select **Cancel**. Do **not** click **Create** here—you will deploy the same configuration from Cloud Shell next.
 
 ## Part B: Deploy with the Azure CLI (15 min)
 
@@ -94,10 +94,10 @@ This part is read-only. It shows where each setting lives before you deploy with
 
 2. In **SSMS**, select **Connect** → **Database Engine** and enter:
    - **Server name:** `<your server>.database.windows.net`
-   - **Authentication:** SQL Server Authentication, with the login and password above
-   - **Encryption:** Mandatory
+   - **Authentication:** `SQL Server Authentication`, with the login and password above (do **not** use `Windows Authentication`—Azure SQL does not support local Windows logins)
+   - **Encryption:** `Mandatory`
 3. Expand **Databases** → `sqldb-adventureworks` → **Tables** and confirm that the `SalesLT` tables are present.
-4. Open a new query window against `sqldb-adventureworks` and run:
+4. Right-click **`sqldb-adventureworks`** → **New Query** (or make sure the database dropdown in the SSMS toolbar is set to **`sqldb-adventureworks`**, not `master`) and run:
 
    ```sql
    SELECT TOP (10) c.CompanyName, SUM(h.TotalDue) AS TotalSales
@@ -111,39 +111,14 @@ This part is read-only. It shows where each setting lives before you deploy with
           DATABASEPROPERTYEX(DB_NAME(), 'ServiceObjective') AS ServiceObjective;
    ```
 
-5. Now connect a second time using **Microsoft Entra MFA** authentication with your own account (`$MY_UPN`). Run `SELECT SUSER_SNAME();` to confirm that you are signed in with your Entra identity.
-
-6. **(Optional)** In the portal, open the database and select **Query editor (preview)**. Sign in with Microsoft Entra authentication and run the same query.
-
-### (Optional) Infrastructure as code
-
-The same database can be deployed with Bicep. Save the following as `sqldb.bicep` in Cloud Shell and run a **what-if** to preview the result without changing anything:
-
-```bicep
-param serverName string
-param location string = resourceGroup().location
-
-resource server 'Microsoft.Sql/servers@2023-08-01-preview' existing = {
-  name: serverName
-}
-
-resource db 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
-  parent: server
-  name: 'sqldb-bicep-demo'
-  location: location
-  sku: { name: 'GP_S_Gen5_1', tier: 'GeneralPurpose' }
-  properties: { autoPauseDelay: 60, minCapacity: json('0.5') }
-}
-```
-
-```bash
-az deployment group what-if -g $RG --template-file sqldb.bicep --parameters serverName=$SERVER
-```
+5. Now test Microsoft Entra authentication using **either** method:
+   - **In SSMS:** connect a second time using **Microsoft Entra MFA** with your own account (`$MY_UPN`) and run `SELECT SUSER_SNAME();`.
+   - **In Azure Portal (recommended fallback if SSMS Entra MFA fails with a Windows popup error):** open **`sqldb-adventureworks`** → **Query editor (preview)**, sign in with Microsoft Entra authentication (`$MY_UPN`), and run `SELECT SUSER_SNAME();`.
 
 ## Checkpoint
 
 - [ ] The database is online: `az sql db show -g $RG -s $SERVER -n $DB --query status -o tsv` returns `Online`
-- [ ] The top-10 customers query returns results in SSMS
-- [ ] You can connect with both SQL authentication and Microsoft Entra MFA
+- [ ] The top-10 customers query returns results against `sqldb-adventureworks`
+- [ ] You confirmed both SQL authentication and Microsoft Entra authentication (`SUSER_SNAME()`)
 
 Next: [Lab 02: Scale and administer](../02-scale/README.md)

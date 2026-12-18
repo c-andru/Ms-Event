@@ -42,7 +42,7 @@ Your account has **Contributor** rights on **your own resource group only**. You
 
 ```bash
 cd ~
-git clone https://github.com/azurelabsql-star/mumbai-sql.git azure-sql-hands-on-lab
+git clone https://github.com/c-andru/Ms-Event.git azure-sql-hands-on-lab
 ```
 
 ### 4. Load your lab variables
@@ -69,7 +69,7 @@ SQL server     : sql-vtqsql26-user7.database.windows.net
    export SQL_PASSWORD='Choose-Your-Own-1'   # replace with your password
    ```
 
-2. Find the public IP of your **laptop** (not Cloud Shell). Open <https://api.ipify.org> in your laptop browser, then set it:
+2. Find the public IP of your **laptop** (do **not** run `curl` in Cloud Shell, because that returns Cloud Shell's IP). Open <https://api.ipify.org> in your laptop browser, then set it:
 
    ```bash
    export CLIENT_IP=203.0.113.25   # replace with your laptop IP
@@ -85,18 +85,19 @@ SQL server     : sql-vtqsql26-user7.database.windows.net
    EOF
    ```
 
-### 6. Check SSMS on your laptop
+### 6. Check SSMS on your laptop (or Portal Query Editor fallback)
 
 1. Open **SQL Server Management Studio**. Version 20 or later is required (**Help** → **About**).
 2. If SSMS is not installed, download it from <https://aka.ms/ssms>.
 3. Throughout the day, sign in to SSMS with your **lab username**, not your own work account.
+4. **If you cannot install SSMS or Microsoft Entra MFA popups fail in SSMS** on your laptop, you can run almost all T-SQL steps in the **Azure Portal** (**`sqldb-adventureworks` → Query editor (preview)**) and watch the presenter screen for Lab 02's live watch script and Lab 06's workload steps.
 
 ## Resume after a Cloud Shell reset
 
 If Cloud Shell restarts and your variables are gone, run:
 
 ```bash
-cd ~ && [ -d azure-sql-hands-on-lab ] || git clone https://github.com/azurelabsql-star/mumbai-sql.git azure-sql-hands-on-lab
+cd ~ && [ -d azure-sql-hands-on-lab ] || git clone https://github.com/c-andru/Ms-Event.git azure-sql-hands-on-lab
 export SQL_PASSWORD='<your SQL password>'
 export CLIENT_IP=<your laptop IP>
 source ~/azure-sql-hands-on-lab/scripts/env.sh

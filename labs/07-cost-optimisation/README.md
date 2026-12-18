@@ -1,9 +1,9 @@
 # Lab 07: Cost optimisation
 
-**Duration:** 20 minutes
+**Duration:** 15 minutes
 **Deck reference:** slide 11
 
-In this lab you compare pricing options for the same workload, review cost recommendations, and put a budget in place.
+In this lab you compare pricing options for the same workload and review cost recommendations and analysis.
 
 ## Part A: Compare pricing options (10 min)
 
@@ -46,18 +46,11 @@ In this lab you compare pricing options for the same workload, review cost recom
 
 3. Open your resource group → **Cost Management** → **Cost analysis**. Group by **Service name** and view today's cost so far. Cost data can lag by several hours, so today's usage may not appear yet.
 
-## Part C: Set a budget (5 min)
-
-1. Open your resource group, then select **Cost Management** → **Budgets** → **+ Add**. Opening Cost Management from the resource group scopes it to your group.
-2. Make sure the scope is your resource group, `rg-sqllab-<your user>`, then set a **monthly** amount of **USD 20**.
-3. Add alert conditions at **80% actual** and **100% forecasted**, with your email address as the recipient.
-4. Select **Create**.
-
 > Other quick savings in non-production environments: use dev/test subscription pricing, choose locally redundant backup storage, shorten backup retention, and pause or delete databases that aren't in use.
 
 ## Checkpoint
 
 - [ ] You compared at least four pricing options
-- [ ] A budget with email alerts exists on your resource group
+- [ ] You reviewed `az sql db show`, Advisor cost recommendations, and Cost analysis
 
 Next: [Lab 99: Clean up](../99-cleanup/README.md)

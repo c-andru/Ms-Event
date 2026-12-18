@@ -1,34 +1,14 @@
 -- Lab 05: Data protection
--- Run against sqldb-adventureworks, connected with Microsoft Entra MFA.
--- Run one section at a time.
+-- Run against sqldb-adventureworks (connected with sqladmin or Microsoft Entra).
+-- Run one section at a time (or omit GO lines if using Portal Query Editor).
 
 ------------------------------------------------------------------------
--- Part C setup: table for Always Encrypted
+-- Part C: Row-level security
 ------------------------------------------------------------------------
-CREATE TABLE dbo.CustomerPII
-(
-    CustomerID  int          NOT NULL PRIMARY KEY,
-    FullName    nvarchar(60) NOT NULL,
-    NationalID  char(11)     COLLATE Latin1_General_BIN2 NOT NULL,
-    CardNumber  varchar(19)  NOT NULL
-);
-
-INSERT INTO dbo.CustomerPII (CustomerID, FullName, NationalID, CardNumber) VALUES
- (1, N'Asha Menon',   '123-45-6789', '4111-1111-1111-1111'),
- (2, N'Rahul Verma',  '987-65-4321', '5500-0000-0000-0004'),
- (3, N'Priya Nair',   '555-12-3456', '3400-000000-00009'),
- (4, N'Vikram Singh', '222-33-4444', '6011-0000-0000-0004');
-
-SELECT * FROM dbo.CustomerPII;
-GO
-
-------------------------------------------------------------------------
--- Part D: Row-level security
-------------------------------------------------------------------------
-CREATE USER pamela0      WITHOUT LOGIN;
-CREATE USER jillian0     WITHOUT LOGIN;
-CREATE USER salesmanager WITHOUT LOGIN;
-CREATE USER support_agent WITHOUT LOGIN;   -- used in Part E
+CREATE USER pamela0       WITHOUT LOGIN;
+CREATE USER jillian0      WITHOUT LOGIN;
+CREATE USER salesmanager  WITHOUT LOGIN;
+CREATE USER support_agent WITHOUT LOGIN;   -- used in Part D
 GRANT SELECT, INSERT ON SalesLT.Customer TO pamela0, jillian0, salesmanager;
 GRANT SELECT ON SalesLT.Customer TO support_agent;
 GO
@@ -69,13 +49,18 @@ GO
 
 -- Test: block predicate. pamela0 cannot insert a customer for another rep (expect error 33504).
 EXECUTE AS USER = 'pamela0';
-INSERT INTO SalesLT.Customer (NameStyle, FirstName, LastName, SalesPerson, PasswordHash, PasswordSalt)
-VALUES (0, N'Test', N'Customer', N'adventure-works\jillian0', 'x', 'x');
+BEGIN TRY
+    INSERT INTO SalesLT.Customer (NameStyle, FirstName, LastName, SalesPerson, PasswordHash, PasswordSalt)
+    VALUES (0, N'Test', N'Customer', N'adventure-works\jillian0', 'x', 'x');
+END TRY
+BEGIN CATCH
+    SELECT ERROR_NUMBER() AS blocked_err, ERROR_MESSAGE() AS blocked_msg;
+END CATCH;
 REVERT;
 GO
 
 ------------------------------------------------------------------------
--- Part E: Dynamic data masking
+-- Part D: Dynamic data masking
 ------------------------------------------------------------------------
 ALTER TABLE SalesLT.Customer ALTER COLUMN EmailAddress ADD MASKED WITH (FUNCTION = 'email()');
 ALTER TABLE SalesLT.Customer ALTER COLUMN Phone        ADD MASKED WITH (FUNCTION = 'partial(0,"XXX-XXX-",4)');

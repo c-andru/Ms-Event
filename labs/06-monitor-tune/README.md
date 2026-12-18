@@ -1,9 +1,9 @@
 # Lab 06: Monitor and tune
 
-**Duration:** 45 minutes
+**Duration:** 30 minutes
 **Deck reference:** slide 10
 
-In this lab you create an alert, run a workload that puts the database under load, find the most expensive queries, and fix them.
+In this lab you create an alert, run a workload that puts the database under load, and find the most expensive queries and missing indexes.
 
 > If the database has auto-paused (serverless), the first connection resumes it. This takes about a minute.
 
@@ -31,9 +31,9 @@ In this lab you create an alert, run a workload that puts the database under loa
 
 ## Part B: Generate a workload (10 min)
 
-1. In SSMS (Microsoft Entra MFA), connect to `sqldb-adventureworks` and run [`sql/06-workload-setup.sql`](../../sql/06-workload-setup.sql). It creates `dbo.Orders` with about one million rows and no supporting indexes. This takes 1–2 minutes.
+1. In **SSMS**, connect to `sqldb-adventureworks` and run [`sql/06-workload-setup.sql`](../../sql/06-workload-setup.sql) once. Wait until it finishes (`rows_loaded: 1000000`, takes 1–2 minutes).
 
-2. Open [`sql/06-workload-run.sql`](../../sql/06-workload-run.sql) in **three separate query windows**. In each window, select **Query** → **Query Options** → **Results** → **Discard results after execution**, so that SSMS doesn't collect thousands of result sets. Then run all three at the same time. The script sends ad hoc queries with literal values for about 10 minutes. Applications often do this, and it is hard on the plan cache.
+2. Open [`sql/06-workload-run.sql`](../../sql/06-workload-run.sql), copy its contents, and paste it into **three separate New Query (`Ctrl+N`) windows** connected to `sqldb-adventureworks`. In each of those three workload windows, select **Query** → **Query Options** → **Results** → **Grid** → check **Discard results after execution** → **OK**, then click **Execute** on all three at the same time. The script sends ad hoc queries with literal values for about 10 minutes.
 
 3. While the workload runs, open the database → **Overview** in the portal and watch **Compute utilization**. Then open **Monitoring** → **Metrics**, add **CPU percentage** and **Data IO percentage**, and set the time range to the last 30 minutes.
 
@@ -43,52 +43,16 @@ In this lab you create an alert, run a workload that puts the database under loa
    - On the **Resource Consuming Queries** tab, find the query with the highest CPU and select it to see its text and history.
    - On the **Long Running Queries** tab, switch the metric between **duration** and **execution count**.
 
-2. Run the Query Store section of [`sql/06-diagnose.sql`](../../sql/06-diagnose.sql) in a new SSMS window. It returns the top queries by total CPU from Query Store, which is the same data that Query Performance Insight shows.
+2. Run the Query Store section of [`sql/06-diagnose.sql`](../../sql/06-diagnose.sql) in a **fourth** SSMS window against `sqldb-adventureworks` *(make sure **Discard results after execution** is **unchecked** on this window so you see the result tables)*. It returns the top queries by total CPU from Query Store, which is the same data that Query Performance Insight shows.
 
 3. Run the missing-index section of the same script. It suggests an index on `dbo.Orders (CustomerID)`.
 
-## Part D: Fix and verify (10 min)
-
-1. Stop the three workload windows (**Cancel Executing Query**).
-
-2. Turn on forced parameterization for the database. Every literal-value query then shares one plan:
-
-   ```sql
-   ALTER DATABASE CURRENT SET PARAMETERIZATION FORCED;
-   ```
-
-3. Create the suggested index:
-
-   ```sql
-   CREATE INDEX IX_Orders_CustomerID ON dbo.Orders (CustomerID) INCLUDE (Amount, OrderDate);
-   ```
-
-4. Restart the workload in **one** window for 2–3 minutes, then refresh **Query Performance Insight** and the **CPU percentage** metric. CPU usage and query duration drop sharply.
-
-## Part E: Turn on automatic tuning (5 min)
-
-1. Enable automatic plan correction and automatic index management:
-
-   ```sql
-   ALTER DATABASE CURRENT SET AUTOMATIC_TUNING (FORCE_LAST_GOOD_PLAN = ON, CREATE_INDEX = ON, DROP_INDEX = OFF);
-
-   SELECT name, desired_state_desc, actual_state_desc, reason_desc
-   FROM sys.database_automatic_tuning_options;
-   ```
-
-2. In the portal, open **Intelligent Performance** → **Automatic tuning** and confirm the settings. Open **Performance recommendations** to see where the service lists recommendations.
-
-   > Automatic tuning learns from the workload over time. Index recommendations usually appear after a day or more of representative activity, so you won't see new ones during the lab. Plan corrections are verified automatically and rolled back if performance gets worse.
-
-### (Optional) Database watcher
-
-If time allows, open **Database watchers** in the portal search bar and select **+ Create** to review the options. Database watcher collects detailed monitoring data from many databases into Azure Data Explorer or Microsoft Fabric dashboards. Don't create one in this lab, because it provisions extra billable resources.
+4. Stop the three workload windows (**Cancel Executing Query**) once you have reviewed the diagnostics.
 
 ## Checkpoint
 
 - [ ] The CPU alert rule exists
 - [ ] You found the top query in Query Performance Insight and in Query Store
-- [ ] CPU dropped after forced parameterization and the new index
-- [ ] Automatic tuning shows `FORCE_LAST_GOOD_PLAN` and `CREATE_INDEX` as `ON`
+- [ ] You stopped the three workload windows
 
 Next: [Lab 07: Cost optimisation](../07-cost-optimisation/README.md)
